@@ -1,0 +1,37 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  scrape_timeout: 10s
+  external_labels:
+    monitor: 'high-traffic-api'
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: []
+
+rule_files: []
+
+scrape_configs:
+  # ─── Application metrics ────────────────────────────────────────────────────
+  - job_name: 'high-traffic-api'
+    static_configs:
+      - targets: ['app:3000']
+        labels:
+          service: 'high-traffic-api'
+          env: 'production'
+    metrics_path: '/metrics'
+    scrape_interval: 10s
+    # Honour the Prometheus content-type negotiation
+    honor_labels: false
+
+  # ─── Redis (via redis_exporter if deployed) ──────────────────────────────
+  # Uncomment and deploy redis_exporter to scrape Redis internals.
+  # - job_name: 'redis'
+  #   static_configs:
+  #     - targets: ['redis-exporter:9121']
+
+  # ─── Prometheus self-monitoring ─────────────────────────────────────────────
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']

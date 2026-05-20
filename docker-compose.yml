@@ -1,0 +1,115 @@
+networks:
+  api-net:
+    driver: bridge
+
+volumes:
+  redis-data:
+  prometheus-data:
+  grafana-data:
+  grafana-dashboards:
+
+services:
+  # ─── Application ────────────────────────────────────────────────────────────
+  app:
+    build:
+      context: .
+      target: production
+    container_name: high-traffic-api
+    ports:
+      - '3000:3000'
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      LOG_LEVEL: info
+      REDIS_URL: redis://redis:6379
+      RATE_LIMIT_WINDOW_MS: 60000
+      RATE_LIMIT_MAX_REQUESTS: 100
+      CACHE_DEFAULT_TTL_S: 300
+      CACHE_STALE_WINDOW_S: 60
+      DEDUP_TTL_MS: 10000
+      DEDUP_ABORT_TIMEOUT_MS: 30000
+      WORKER_CONCURRENCY_EMAIL: 5
+      WORKER_CONCURRENCY_PDF: 2
+      WORKER_CONCURRENCY_IMAGE: 5
+      WORKER_CONCURRENCY_AI: 3
+      CIRCUIT_BREAKER_FAILURE_THRESHOLD: 5
+      CIRCUIT_BREAKER_SUCCESS_THRESHOLD: 2
+      CIRCUIT_BREAKER_TIMEOUT_MS: 30000
+      CIRCUIT_BREAKER_ROLLING_WINDOW_MS: 60000
+      QUEUE_MAX_DEPTH: 10000
+      LOAD_SHED_QUEUE_WARN_PCT: 80
+      LOAD_SHED_QUEUE_CRITICAL_PCT: 95
+      LOAD_SHED_HEAP_WARN_PCT: 75
+      LOAD_SHED_HEAP_CRITICAL_PCT: 90
+      SHUTDOWN_DRAIN_TIMEOUT_MS: 30000
+      SHUTDOWN_HTTP_TIMEOUT_MS: 30000
+      MEMORY_GUARD_THRESHOLD_MB: 512
+      SERVICE_NAME: high-traffic-api
+      SERVICE_VERSION: '1'
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - api-net
+    restart: unless-stopped
+    stop_grace_period: 40s
+
+  # ─── Redis ──────────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: high-traffic-redis
+    command: >
+      redis-server
+      --maxmemory 256mb
+      --maxmemory-policy noeviction
+      --save ""
+      --appendonly no
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis-data:/data
+    networks:
+      - api-net
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  # ─── Prometheus ─────────────────────────────────────────────────────────────
+  prometheus:
+    image: prom/prometheus:v2.51.0
+    container_name: high-traffic-prometheus
+    ports:
+      - '9090:9090'
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=15d'
+      - '--web.enable-lifecycle'
+    networks:
+      - api-net
+    restart: unless-stopped
+
+  # ─── Grafana ────────────────────────────────────────────────────────────────
+  grafana:
+    image: grafana/grafana:10.3.1
+    container_name: high-traffic-grafana
+    ports:
+      - '3001:3000'
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/overview.json
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - grafana-dashboards:/var/lib/grafana/dashboards
+    depends_on:
+      - prometheus
+    networks:
+      - api-net
+    restart: unless-stopped
