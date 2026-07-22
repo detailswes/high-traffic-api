@@ -1,4 +1,4 @@
-import Fastify from 'fastify';
+import Fastify, { type FastifyError } from 'fastify';
 import { env } from './config/env.js';
 import { registerMetricsPlugin } from './monitoring/metrics.plugin.js';
 import { registerDeduplicationMiddleware } from './middleware/deduplication.middleware.js';
@@ -53,7 +53,7 @@ export async function buildApp() {
   });
 
   // ─── Global error handler ─────────────────────────────────────────────────
-  fastify.setErrorHandler(async (error, _request, reply) => {
+  fastify.setErrorHandler(async (error: FastifyError, _request, reply) => {
     const statusCode = error.statusCode ?? 500;
 
     if (statusCode >= 500) {

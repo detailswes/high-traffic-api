@@ -7,7 +7,7 @@ import { createEmailWorker } from './workers/email.worker.js';
 import { createPdfWorker } from './workers/pdf.worker.js';
 import { createImageWorker } from './workers/image.worker.js';
 import { createAiWorker } from './workers/ai-task.worker.js';
-import { dlqHandler } from './queues/dead-letter/dlq.handler.js';
+// import { dlqHandler } from './queues/dead-letter/dlq.handler.js';
 
 async function main(): Promise<void> {
   registerShutdownHandlers();
@@ -25,7 +25,7 @@ async function main(): Promise<void> {
   shutdownManager.registerRedis(redis);
 
   // Start DLQ monitoring
-  dlqHandler.start();
+  // dlqHandler.start();
 
   // ─── Build and start HTTP server ──────────────────────────────────────────
   const app = await buildApp();
